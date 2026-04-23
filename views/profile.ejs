@@ -1,0 +1,121 @@
+<%- include('layouts/header.ejs') %>
+
+<div class="auth-page" style="align-items: flex-start; overflow: auto;">
+  <div class="profile-page">
+    
+    <!-- Back to dashboard link -->
+    <div style="margin-bottom: 20px;">
+      <a href="/dashboard" style="display:inline-flex; align-items:center; gap:6px; color:var(--text-secondary); font-size:14px;">
+        <i class="fa fa-arrow-left"></i> Back to chats
+      </a>
+    </div>
+
+    <!-- Profile header with avatar -->
+    <div class="profile-header">
+      <img src="/<%= user.image %>" alt="<%= user.name %>" class="profile-avatar" id="profile-avatar" />
+      <h2 class="profile-name"><%= user.name %></h2>
+      <p class="profile-email"><%= user.email %></p>
+    </div>
+
+    <!-- Status messages -->
+    <% if (typeof message !== 'undefined') { %>
+      <div class="profile-message"><%= message %></div>
+    <% } %>
+
+    <!-- Edit Profile Section -->
+    <div class="profile-section">
+      <h3>Edit Profile</h3>
+      <form action="/profile" method="POST" enctype="multipart/form-data">
+        <div class="form-row">
+          <label for="name">Display Name</label>
+          <input type="text" id="name" name="name" value="<%= user.name %>" required />
+        </div>
+
+        <div class="form-row">
+          <label for="bio">Bio</label>
+          <textarea id="bio" name="bio" placeholder="Write something about yourself..."><%= user.bio || '' %></textarea>
+        </div>
+
+        <div class="form-row">
+          <label for="profile-image">Profile Picture</label>
+          <input type="file" id="profile-image" name="image" accept="image/*" style="
+            width: 100%;
+            padding: 10px;
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--input-bg);
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+          " />
+        </div>
+
+        <button type="submit" class="btn-primary-custom">Update Profile</button>
+      </form>
+    </div>
+
+    <!-- Change Password Section -->
+    <div class="profile-section">
+      <h3>Change Password</h3>
+      <form action="/change-password" method="POST">
+        <div class="form-row">
+          <label for="currentPassword">Current Password</label>
+          <input type="password" id="currentPassword" name="currentPassword" placeholder="Enter current password" required />
+        </div>
+
+        <div class="form-row">
+          <label for="newPassword">New Password</label>
+          <input type="password" id="newPassword" name="newPassword" placeholder="Enter new password" required minlength="3" />
+        </div>
+
+        <button type="submit" class="btn-outline-custom">Change Password</button>
+      </form>
+    </div>
+
+    <!-- Theme Toggle -->
+    <div class="profile-section">
+      <h3>Preferences</h3>
+      <div style="display:flex; align-items:center; justify-content:space-between; padding: 12px 0;">
+        <div>
+          <p style="margin:0; font-size:14px; color:var(--text-primary);">Dark Mode</p>
+          <p style="margin:0; font-size:12px; color:var(--text-secondary);">Switch between light and dark theme</p>
+        </div>
+        <div class="theme-toggle" id="theme-toggle" style="cursor:pointer;">
+          <div class="theme-toggle-track">
+            <div class="theme-toggle-thumb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Profile image preview
+  document.getElementById('profile-image').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (file && file.type.startsWith('image/')) {
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        document.getElementById('profile-avatar').src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+
+  // Dark mode toggle
+  document.getElementById('theme-toggle').addEventListener('click', function() {
+    var html = document.documentElement;
+    var current = html.getAttribute('data-theme');
+    if (current === 'dark') {
+      html.removeAttribute('data-theme');
+      localStorage.setItem('connectify-theme', 'light');
+    } else {
+      html.setAttribute('data-theme', 'dark');
+      localStorage.setItem('connectify-theme', 'dark');
+    }
+  });
+</script>
+
+<%- include('layouts/footer.ejs') %>

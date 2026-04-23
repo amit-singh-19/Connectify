@@ -1,0 +1,855 @@
+<%- include('layouts/header.ejs') %>
+
+<!-- ═══════════════════════════════════════════════
+     MAIN APP LAYOUT — Two-panel chat interface
+     ═══════════════════════════════════════════════ -->
+<div class="app-wrapper">
+  
+  <!-- ───────────────────────────────────────────
+       LEFT SIDEBAR — Contact list & navigation
+       ─────────────────────────────────────────── -->
+  <div class="sidebar" id="sidebar">
+    <!-- Sidebar header: user avatar, brand, actions -->
+    <div class="sidebar-header">
+      <a href="/profile">
+        <img src="<%= user.image %>" alt="<%= user.name %>" class="user-avatar" title="Profile settings" />
+      </a>
+      <div style="flex:1; margin-left: 12px;">
+        <strong style="font-size: 15px; color: var(--text-primary);">Connectify</strong>
+      </div>
+      <div class="header-actions">
+        <!-- Group create button -->
+        <button type="button" title="New group" data-toggle="modal" data-target="#createGroupModal">
+          <i class="fa fa-users"></i>
+        </button>
+        <!-- Theme toggle -->
+        <button type="button" id="theme-toggle-btn" title="Toggle dark/light mode">
+          <i class="fa fa-moon-o" id="theme-icon"></i>
+        </button>
+        <!-- Logout -->
+        <a href="/logout" style="color: var(--text-tertiary); padding: 8px; font-size: 1.1rem;" title="Logout">
+          <i class="fa fa-sign-out"></i>
+        </a>
+      </div>
+    </div>
+
+    <!-- Search bar -->
+    <div class="sidebar-search">
+      <div class="search-input-wrap">
+        <i class="fa fa-search"></i>
+        <input type="text" id="search-users" placeholder="Search or start new chat" />
+      </div>
+    </div>
+
+    <!-- Contact / user list -->
+    <div class="contact-list-wrap">
+      <ul class="contact-list" id="contact-list">
+        <!-- Group chats section -->
+        <% if (groups && groups.length > 0) { %>
+          <li class="section-label">Groups</li>
+          <% for (let i = 0; i < groups.length; i++) { %>
+            <li class="contact-item group-item" 
+                data-group-id="<%= groups[i]._id %>" 
+                data-group-name="<%= groups[i].name %>"
+                data-group-admin="<%= groups[i].admin._id %>">
+              <div class="avatar-wrap">
+                <div class="group-avatar"><%= groups[i].name.charAt(0).toUpperCase() %></div>
+              </div>
+              <div class="contact-info">
+                <p class="contact-name"><%= groups[i].name %></p>
+                <p class="contact-preview"><%= groups[i].members.length %> members</p>
+              </div>
+            </li>
+          <% } %>
+        <% } %>
+
+        <!-- Direct messages section -->
+        <li class="section-label">Messages</li>
+        <% if (users.length > 0) {
+             for (let i = 0; i < users.length; i++) { %>
+              <li class="contact-item user-list" data-id="<%= users[i]._id %>" data-name="<%= users[i].name %>" data-image="<%= users[i].image %>">
+                <div class="avatar-wrap">
+                  <img src="<%= users[i].image %>" alt="<%= users[i].name %>" />
+                  <div class="status-dot <%= users[i].is_online === '1' ? 'online' : '' %>" id="<%= users[i]._id %>-dot"></div>
+                </div>
+                <div class="contact-info">
+                  <p class="contact-name"><%= users[i].name %></p>
+                  <p class="contact-preview" id="<%= users[i]._id %>-preview">
+                    <span id="<%= users[i]._id %>-status" class="<%= users[i].is_online === '1' ? '' : '' %>">
+                      <%= users[i].is_online === '1' ? 'Online' : 'Offline' %>
+                    </span>
+                  </p>
+                </div>
+                <div class="contact-meta">
+                  <span class="contact-time" id="<%= users[i]._id %>-time"></span>
+                </div>
+              </li>
+        <%   }
+           } %>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ───────────────────────────────────────────
+       RIGHT PANEL — Chat area
+       ─────────────────────────────────────────── -->
+  <div class="chat-panel" id="chat-panel">
+    
+    <!-- Placeholder when no chat is selected -->
+    <div class="no-chat-selected" id="no-chat-view">
+      <div class="ncs-icon">💬</div>
+      <h3>Connectify</h3>
+      <p>Select a conversation from the left to start chatting. Your messages are private and secure.</p>
+    </div>
+
+    <!-- Active chat view (hidden until a user is clicked) -->
+    <div class="chat-section" id="chat-view" style="display:none; flex-direction:column; height:100%;">
+      
+      <!-- Chat header -->
+      <div class="chat-header">
+        <button class="back-btn" id="back-btn" title="Back to contacts">
+          <i class="fa fa-arrow-left"></i>
+        </button>
+        <div class="avatar-wrap">
+          <img src="" alt="" id="chat-user-avatar" />
+        </div>
+        <div class="header-user-info">
+          <p class="header-user-name" id="chat-user-name"></p>
+          <p class="header-user-status" id="chat-user-status"></p>
+        </div>
+        <div class="header-actions" style="position: relative;">
+          <button type="button" id="chat-menu-btn" title="More options">
+            <i class="fa fa-ellipsis-v"></i>
+          </button>
+          <!-- Dropdown for chat actions -->
+          <div class="dropdown-menu-custom" id="chat-dropdown">
+            <button type="button" id="clear-chat-btn"><i class="fa fa-eraser"></i> Clear chat</button>
+            <button type="button" id="block-user-btn" class="danger"><i class="fa fa-ban"></i> Block user</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages container -->
+      <div id="chat-container"></div>
+
+      <!-- Typing indicator -->
+      <div class="typing-indicator" id="typing-indicator">
+        <div class="typing-bubble">
+          <div class="typing-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="typing-text" id="typing-text">typing...</span>
+        </div>
+      </div>
+
+      <!-- File preview bar (shown when a file is attached) -->
+      <div class="file-preview" id="file-preview">
+        <img src="" alt="preview" id="file-preview-img" style="display:none;" />
+        <span class="file-name" id="file-preview-name"></span>
+        <button class="remove-file" id="remove-file-btn" title="Remove attachment">&times;</button>
+      </div>
+
+      <!-- Message input area -->
+      <div class="chat-input-area">
+        <button class="attach-btn" id="attach-btn" title="Attach file">
+          <i class="fa fa-paperclip"></i>
+        </button>
+        <input type="file" class="file-input" id="chat-file-input" />
+        
+        <form id="chat-form" class="input-wrap" style="margin:0; border:1px solid var(--border-color); border-radius:24px; background:var(--bg-secondary);">
+          <input type="text" name="message" id="message" placeholder="Type a message" autocomplete="off" />
+          <button type="submit" class="send-btn" title="Send">
+            <i class="fa fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MODALS
+     ═══════════════════════════════════════════════ -->
+
+<!-- Delete Chat Modal -->
+<div class="modal fade" id="deleteChatModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Delete Message</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="delete-chat-form">
+        <div class="modal-body">
+          <input type="hidden" name="id" id="delete-message-id" />
+          <p style="margin:0;">Are you sure you want to delete this message?</p>
+          <p style="margin-top:8px;"><b id="delete-message" style="word-break:break-word;"></b></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Chat Modal -->
+<div class="modal fade" id="editChatModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Message</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="update-chat-form">
+        <div class="modal-body">
+          <input type="hidden" name="id" id="edit-message-id" />
+          <input type="text" name="message" id="update-message" required placeholder="Edit your message" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Create Group Modal -->
+<div class="modal fade" id="createGroupModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Create Group</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="create-group-form">
+        <div class="modal-body">
+          <div style="margin-bottom:16px;">
+            <label style="display:block; font-size:13px; color:var(--text-secondary); margin-bottom:4px;">Group Name</label>
+            <input type="text" name="groupName" id="group-name-input" required placeholder="e.g. Project Team" />
+          </div>
+          <div>
+            <label style="display:block; font-size:13px; color:var(--text-secondary); margin-bottom:8px;">Add Members</label>
+            <div class="member-checkbox-list" id="member-checkbox-list">
+              <% if (users.length > 0) {
+                   for (let i = 0; i < users.length; i++) { %>
+                    <label>
+                      <input type="checkbox" name="members" value="<%= users[i]._id %>" />
+                      <img src="<%= users[i].image %>" alt="" />
+                      <span><%= users[i].name %></span>
+                    </label>
+              <%   }
+                 } %>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     CLIENT-SIDE JAVASCRIPT
+     ═══════════════════════════════════════════════ -->
+<script>
+(function() {
+  'use strict';
+
+  /* ─────────────────────────────────────────
+   * Variables & State
+   * ───────────────────────────────────────── */
+  var sender_id = '<%= user._id %>';
+  var receiver_id = null;
+  var active_group_id = null;
+  var currentChatType = null; // 'user' or 'group'
+  var typingTimer = null;
+  var isTyping = false;
+  var selectedFile = null;
+
+  // Connect to Socket.IO namespace
+  var socket = io('/user-namespace', {
+    auth: { token: '<%= user._id %>' }
+  });
+
+  /* ─────────────────────────────────────────
+   * Dark Mode Toggle
+   * ───────────────────────────────────────── */
+  var themeBtn = document.getElementById('theme-toggle-btn');
+  var themeIcon = document.getElementById('theme-icon');
+
+  function updateThemeIcon() {
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeIcon.className = isDark ? 'fa fa-sun-o' : 'fa fa-moon-o';
+  }
+  updateThemeIcon();
+
+  themeBtn.addEventListener('click', function() {
+    var html = document.documentElement;
+    var current = html.getAttribute('data-theme');
+    if (current === 'dark') {
+      html.removeAttribute('data-theme');
+      localStorage.setItem('connectify-theme', 'light');
+    } else {
+      html.setAttribute('data-theme', 'dark');
+      localStorage.setItem('connectify-theme', 'dark');
+    }
+    updateThemeIcon();
+  });
+
+  /* ─────────────────────────────────────────
+   * User Search / Filter
+   * ───────────────────────────────────────── */
+  $('#search-users').on('input', function() {
+    var query = $(this).val().toLowerCase();
+    $('.contact-item.user-list').each(function() {
+      var name = $(this).data('name').toLowerCase();
+      if (name.indexOf(query) > -1 || query === '') {
+        $(this).show();
+      } else {
+        $(this).hide();
+      }
+    });
+  });
+
+  /* ─────────────────────────────────────────
+   * Contact Click — Open 1-to-1 Chat
+   * ───────────────────────────────────────── */
+  $(document).on('click', '.user-list', function() {
+    var userId = $(this).data('id');
+    var userName = $(this).data('name');
+    var userImage = $(this).data('image');
+
+    receiver_id = userId;
+    active_group_id = null;
+    currentChatType = 'user';
+
+    // Update active state in sidebar
+    $('.contact-item').removeClass('active');
+    $(this).addClass('active');
+
+    // Update chat header
+    $('#chat-user-name').text(userName);
+    $('#chat-user-avatar').attr('src', userImage);
+
+    // Show online/offline in header
+    var statusDot = $('#' + userId + '-dot');
+    var isOnline = statusDot.hasClass('online');
+    $('#chat-user-status').text(isOnline ? 'Online' : 'Offline').removeClass('typing');
+
+    // Show chat view, hide placeholder
+    $('#no-chat-view').hide();
+    $('#chat-view').css('display', 'flex');
+
+    // Hide sidebar on mobile
+    if (window.innerWidth <= 768) {
+      $('#sidebar').addClass('sidebar-hidden');
+    }
+
+    // Show block button, hide group-only buttons
+    $('#block-user-btn').show();
+
+    // Load existing messages
+    socket.emit('existsChat', { sender_id: sender_id, receiver_id: receiver_id });
+  });
+
+  /* ─────────────────────────────────────────
+   * Group Click — Open Group Chat
+   * ───────────────────────────────────────── */
+  $(document).on('click', '.group-item', function() {
+    var groupId = $(this).data('group-id');
+    var groupName = $(this).data('group-name');
+
+    active_group_id = groupId;
+    receiver_id = null;
+    currentChatType = 'group';
+
+    // Update active state
+    $('.contact-item').removeClass('active');
+    $(this).addClass('active');
+
+    // Update chat header
+    $('#chat-user-name').text(groupName);
+    $('#chat-user-avatar').attr('src', ''); // Groups use initials
+    $('#chat-user-status').text('Group chat').removeClass('typing');
+
+    // Show chat view
+    $('#no-chat-view').hide();
+    $('#chat-view').css('display', 'flex');
+
+    // Hide block button for groups
+    $('#block-user-btn').hide();
+
+    // Join group room
+    socket.emit('joinGroup', groupId);
+
+    // Load group messages via API
+    loadGroupMessages(groupId);
+
+    if (window.innerWidth <= 768) {
+      $('#sidebar').addClass('sidebar-hidden');
+    }
+  });
+
+  function loadGroupMessages(groupId) {
+    $.get('/messages?groupId=' + groupId, function(response) {
+      if (response.success) {
+        renderMessages(response.data);
+      }
+    });
+  }
+
+  /* ─────────────────────────────────────────
+   * Back Button (Mobile)
+   * ───────────────────────────────────────── */
+  $('#back-btn').on('click', function() {
+    $('#sidebar').removeClass('sidebar-hidden');
+    $('#chat-view').hide();
+    $('#no-chat-view').show();
+    receiver_id = null;
+    active_group_id = null;
+  });
+
+  /* ─────────────────────────────────────────
+   * Online / Offline Status Updates
+   * ───────────────────────────────────────── */
+  socket.on('getOnlineUser', function(data) {
+    $('#' + data.user_id + '-dot').addClass('online');
+    $('#' + data.user_id + '-status').text('Online');
+    // Update chat header if currently chatting with this user
+    if (receiver_id === data.user_id) {
+      $('#chat-user-status').text('Online').removeClass('typing');
+    }
+  });
+
+  socket.on('getOfflineUser', function(data) {
+    $('#' + data.user_id + '-dot').removeClass('online');
+    $('#' + data.user_id + '-status').text('Offline');
+    if (receiver_id === data.user_id) {
+      $('#chat-user-status').text('Offline').removeClass('typing');
+    }
+  });
+
+  /* ─────────────────────────────────────────
+   * Typing Indicators
+   * ───────────────────────────────────────── */
+  $('#message').on('input', function() {
+    if (!isTyping && receiver_id) {
+      isTyping = true;
+      socket.emit('typing', {
+        sender_id: sender_id,
+        receiver_id: receiver_id
+      });
+    }
+
+    // Clear existing timer and set new one
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(function() {
+      isTyping = false;
+      socket.emit('stopTyping', {
+        sender_id: sender_id,
+        receiver_id: receiver_id
+      });
+    }, 1500);
+  });
+
+  socket.on('userTyping', function(data) {
+    if (data.sender_id === receiver_id) {
+      $('#chat-user-status').text('typing...').addClass('typing');
+      $('#typing-indicator').addClass('active');
+    }
+  });
+
+  socket.on('userStoppedTyping', function(data) {
+    if (data.sender_id === receiver_id) {
+      var statusDot = $('#' + receiver_id + '-dot');
+      var isOnline = statusDot.hasClass('online');
+      $('#chat-user-status').text(isOnline ? 'Online' : 'Offline').removeClass('typing');
+      $('#typing-indicator').removeClass('active');
+    }
+  });
+
+  /* ─────────────────────────────────────────
+   * File Attachment
+   * ───────────────────────────────────────── */
+  $('#attach-btn').on('click', function() {
+    $('#chat-file-input').click();
+  });
+
+  $('#chat-file-input').on('change', function() {
+    var file = this.files[0];
+    if (!file) return;
+    selectedFile = file;
+
+    // Show file preview
+    $('#file-preview-name').text(file.name);
+    if (file.type.startsWith('image/')) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        $('#file-preview-img').attr('src', e.target.result).show();
+      };
+      reader.readAsDataURL(file);
+    } else {
+      $('#file-preview-img').hide();
+    }
+    $('#file-preview').addClass('active');
+  });
+
+  $('#remove-file-btn').on('click', function() {
+    selectedFile = null;
+    $('#chat-file-input').val('');
+    $('#file-preview').removeClass('active');
+    $('#file-preview-img').hide();
+  });
+
+  /* ─────────────────────────────────────────
+   * Send Message
+   * ───────────────────────────────────────── */
+  $('#chat-form').submit(function(event) {
+    event.preventDefault();
+
+    var message = $('#message').val().trim();
+    if (!message && !selectedFile) return;
+
+    // Build form data (supports file uploads)
+    var formData = new FormData();
+    formData.append('sender_id', sender_id);
+    formData.append('message', message || '📎 File');
+
+    if (currentChatType === 'group') {
+      formData.append('group_id', active_group_id);
+    } else {
+      formData.append('receiver_id', receiver_id);
+    }
+
+    if (selectedFile) {
+      formData.append('chatFile', selectedFile);
+    }
+
+    $.ajax({
+      url: '/save-chat',
+      type: 'POST',
+      data: formData,
+      processData: false,
+      contentType: false,
+      success: function(response) {
+        if (response.success) {
+          $('#message').val('');
+          selectedFile = null;
+          $('#chat-file-input').val('');
+          $('#file-preview').removeClass('active');
+          $('#file-preview-img').hide();
+
+          appendMessage(response.data, true);
+
+          // Broadcast to other clients
+          if (currentChatType === 'group') {
+            socket.emit('newGroupChat', response.data);
+          } else {
+            socket.emit('newChat', response.data);
+          }
+
+          scrollChat();
+
+          // Stop typing indicator
+          isTyping = false;
+          clearTimeout(typingTimer);
+          if (receiver_id) {
+            socket.emit('stopTyping', { sender_id: sender_id, receiver_id: receiver_id });
+          }
+        } else {
+          alert(response.msg);
+        }
+      }
+    });
+  });
+
+  /* ─────────────────────────────────────────
+   * Receive New Message from Other User
+   * ───────────────────────────────────────── */
+  socket.on('loadNewChat', function(data) {
+    if (sender_id === data.receiver_id && receiver_id === data.sender_id) {
+      appendMessage(data, false);
+      scrollChat();
+    }
+  });
+
+  socket.on('loadNewGroupChat', function(data) {
+    if (active_group_id === data.group_id && data.sender_id !== sender_id) {
+      appendMessage(data, false);
+      scrollChat();
+    }
+  });
+
+  /* ─────────────────────────────────────────
+   * Load Existing Chat History
+   * ───────────────────────────────────────── */
+  socket.on('loadChats', function(data) {
+    renderMessages(data.chats);
+  });
+
+  /**
+   * Render an array of messages into the chat container.
+   * Clears existing content first.
+   */
+  function renderMessages(chats) {
+    var container = $('#chat-container');
+    container.html('');
+
+    for (var x = 0; x < chats.length; x++) {
+      var isSent = (chats[x].sender_id === sender_id);
+      appendMessage(chats[x], isSent);
+    }
+
+    scrollChat();
+  }
+
+  /**
+   * Append a single message bubble to the chat container.
+   * @param {Object} msg - The message data object
+   * @param {boolean} isSent - true if this is the current user's message
+   */
+  function appendMessage(msg, isSent) {
+    var time = formatTime(msg.createdAt);
+    var rowClass = isSent ? 'sent' : 'received';
+
+    var html = '<div class="message-row ' + rowClass + '" id="' + msg._id + '">';
+    html += '<div class="message-bubble">';
+
+    // File attachment
+    if (msg.file) {
+      html += '<div class="message-file">';
+      if (msg.fileType === 'image') {
+        html += '<img src="/' + msg.file + '" alt="Image" loading="lazy" />';
+      } else {
+        html += '<a href="/' + msg.file + '" target="_blank"><i class="fa fa-file-o"></i> ' + (msg.file.split('/').pop() || 'File') + '</a>';
+      }
+      html += '</div>';
+    }
+
+    // Message text
+    if (msg.message && msg.message !== '📎 File') {
+      html += '<span class="message-text">' + escapeHtml(msg.message) + '</span>';
+    }
+
+    // Timestamp and read receipt
+    html += '<span class="message-meta">';
+    html += '<span class="message-time">' + time + '</span>';
+    if (isSent) {
+      html += '<span class="message-check read">✓✓</span>';
+    }
+    html += '</span>';
+
+    // Action buttons (only on own messages)
+    if (isSent) {
+      html += '<div class="message-actions">';
+      html += '<button class="btn-delete" data-id="' + msg._id + '" data-toggle="modal" data-target="#deleteChatModal" title="Delete"><i class="fa fa-trash-o"></i></button>';
+      html += '<button class="btn-edit" data-id="' + msg._id + '" data-msg="' + escapeAttr(msg.message || '') + '" data-toggle="modal" data-target="#editChatModal" title="Edit"><i class="fa fa-pencil"></i></button>';
+      html += '</div>';
+    }
+
+    html += '</div></div>';
+
+    $('#chat-container').append(html);
+  }
+
+  /* ─────────────────────────────────────────
+   * Delete Chat
+   * ───────────────────────────────────────── */
+  $(document).on('click', '.btn-delete', function() {
+    var msg = $(this).closest('.message-bubble').find('.message-text').text();
+    $('#delete-message').text(msg);
+    $('#delete-message-id').val($(this).data('id'));
+  });
+
+  $('#delete-chat-form').submit(function(event) {
+    event.preventDefault();
+    var id = $('#delete-message-id').val();
+
+    $.ajax({
+      url: '/delete-chat',
+      type: 'POST',
+      data: { id: id },
+      success: function(res) {
+        if (res.success) {
+          $('#' + id).remove();
+          $('#deleteChatModal').modal('hide');
+          socket.emit('chatDeleted', id);
+        } else {
+          alert(res.msg);
+        }
+      }
+    });
+  });
+
+  socket.on('chatMessageDeleted', function(id) {
+    $('#' + id).remove();
+  });
+
+  /* ─────────────────────────────────────────
+   * Edit Chat
+   * ───────────────────────────────────────── */
+  $(document).on('click', '.btn-edit', function() {
+    $('#edit-message-id').val($(this).data('id'));
+    $('#update-message').val($(this).data('msg'));
+  });
+
+  $('#update-chat-form').submit(function(event) {
+    event.preventDefault();
+    var id = $('#edit-message-id').val();
+    var msg = $('#update-message').val();
+
+    $.ajax({
+      url: '/update-chat',
+      type: 'POST',
+      data: { id: id, message: msg },
+      success: function(res) {
+        if (res.success) {
+          $('#editChatModal').modal('hide');
+          $('#' + id).find('.message-text').text(msg);
+          $('#' + id).find('.btn-edit').data('msg', msg);
+          socket.emit('chatUpdated', { id: id, message: msg });
+        } else {
+          alert(res.msg);
+        }
+      }
+    });
+  });
+
+  socket.on('chatMessageUpdated', function(data) {
+    $('#' + data.id).find('.message-text').text(data.message);
+  });
+
+  /* ─────────────────────────────────────────
+   * Block User
+   * ───────────────────────────────────────── */
+  $('#block-user-btn').on('click', function() {
+    if (!receiver_id) return;
+    if (!confirm('Block this user? You won\'t see their messages.')) return;
+
+    $.ajax({
+      url: '/block-user',
+      type: 'POST',
+      data: { userId: receiver_id },
+      success: function(res) {
+        if (res.success) {
+          // Remove from contact list and go back to placeholder
+          $('[data-id="' + receiver_id + '"]').remove();
+          $('#chat-view').hide();
+          $('#no-chat-view').show();
+          receiver_id = null;
+          $('#chat-dropdown').removeClass('show');
+        }
+      }
+    });
+  });
+
+  /* ─────────────────────────────────────────
+   * Clear Chat (visual only for current session)
+   * ───────────────────────────────────────── */
+  $('#clear-chat-btn').on('click', function() {
+    if (confirm('Clear all messages in this conversation?')) {
+      $('#chat-container').html('');
+      $('#chat-dropdown').removeClass('show');
+    }
+  });
+
+  /* ─────────────────────────────────────────
+   * Chat Dropdown Menu Toggle
+   * ───────────────────────────────────────── */
+  $('#chat-menu-btn').on('click', function(e) {
+    e.stopPropagation();
+    $('#chat-dropdown').toggleClass('show');
+  });
+
+  $(document).on('click', function() {
+    $('#chat-dropdown').removeClass('show');
+  });
+
+  /* ─────────────────────────────────────────
+   * Create Group
+   * ───────────────────────────────────────── */
+  $('#create-group-form').submit(function(event) {
+    event.preventDefault();
+    var groupName = $('#group-name-input').val();
+    var members = [];
+    $('input[name="members"]:checked').each(function() {
+      members.push($(this).val());
+    });
+
+    if (members.length === 0) {
+      alert('Please select at least one member.');
+      return;
+    }
+
+    $.ajax({
+      url: '/group/create',
+      type: 'POST',
+      data: { name: groupName, members: members.join(',') },
+      success: function(res) {
+        if (res.success) {
+          $('#createGroupModal').modal('hide');
+          // Reload page to show new group
+          window.location.reload();
+        } else {
+          alert(res.msg);
+        }
+      }
+    });
+  });
+
+  /* ─────────────────────────────────────────
+   * Scroll to Bottom
+   * ───────────────────────────────────────── */
+  function scrollChat() {
+    var container = document.getElementById('chat-container');
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+
+  /* ─────────────────────────────────────────
+   * Utility Functions
+   * ───────────────────────────────────────── */
+
+  /** Format a date string or timestamp to a readable time like "2:30 PM" */
+  function formatTime(dateStr) {
+    if (!dateStr) return '';
+    var d = new Date(dateStr);
+    var hours = d.getHours();
+    var minutes = d.getMinutes();
+    var ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    minutes = minutes < 10 ? '0' + minutes : minutes;
+    return hours + ':' + minutes + ' ' + ampm;
+  }
+
+  /** Escape HTML special characters to prevent XSS */
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.appendChild(document.createTextNode(text));
+    return div.innerHTML;
+  }
+
+  /** Escape a string for use in HTML attributes */
+  function escapeAttr(text) {
+    return text.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+})();
+</script>
+
+<%- include('layouts/footer.ejs') %>

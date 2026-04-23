@@ -1,0 +1,109 @@
+<%- include('layouts/header.ejs') %>
+
+<!-- Theme toggle -->
+<div class="auth-theme-toggle">
+  <div class="theme-toggle" id="theme-toggle" title="Toggle dark mode">
+    <div class="theme-toggle-track">
+      <div class="theme-toggle-thumb"></div>
+    </div>
+  </div>
+</div>
+
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>Connect<span>ify</span></h1>
+      <p>Create your account to get started</p>
+    </div>
+
+    <% if(typeof message !== 'undefined') { %>
+      <div class="auth-message success"><%= message %></div>
+    <% } %>
+
+    <!-- Avatar preview (shown when user picks a file) -->
+    <img class="avatar-preview" id="avatar-preview" src="" alt="Preview" />
+
+    <form action="" method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label for="name">Name</label>
+        <input
+          type="text"
+          id="name"
+          name="name"
+          placeholder="Your display name"
+          required
+          autocomplete="name"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          placeholder="you@example.com"
+          required
+          autocomplete="email"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="image">Profile picture</label>
+        <input type="file" id="image" name="image" accept="image/*" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="Choose a password"
+          required
+          autocomplete="new-password"
+          minlength="3"
+        />
+      </div>
+
+      <button type="submit" class="submit-btn">Create Account</button>
+    </form>
+
+    <p class="auth-footer">
+      Already have an account? <a href="/">Sign in</a>
+    </p>
+  </div>
+</div>
+
+<script>
+  // Profile picture preview when user selects a file
+  document.getElementById('image').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    var preview = document.getElementById('avatar-preview');
+    if (file && file.type.startsWith('image/')) {
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        preview.src = ev.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      preview.style.display = 'none';
+    }
+  });
+
+  // Dark mode toggle
+  document.getElementById('theme-toggle').addEventListener('click', function() {
+    var html = document.documentElement;
+    var current = html.getAttribute('data-theme');
+    if (current === 'dark') {
+      html.removeAttribute('data-theme');
+      localStorage.setItem('connectify-theme', 'light');
+    } else {
+      html.setAttribute('data-theme', 'dark');
+      localStorage.setItem('connectify-theme', 'dark');
+    }
+  });
+</script>
+
+<%- include('layouts/footer.ejs') %>

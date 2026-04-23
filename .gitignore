@@ -1,0 +1,6 @@
+node_modules
+.env
+implementation_plan.md.resolved
+PRD.md
+task.md.resolved
+walkthrough.md.resolved
